@@ -1,0 +1,27 @@
+ABDUL ANEEF
+Computer Science Student | Frontend Developer | Problem Solver
+
+Professional Summary
+Computer Science student with strong problem-solving and project management skills. Experienced in handling browser compatibility issues such as "DOMMatrix is not defined" by implementing feature detection, fallbacks, and stable cross-browser solutions.
+
+Technical Skills
+• JavaScript, Python, HTML, CSS
+• DOM Manipulation & Debugging
+• Git, GitHub, MySQL
+
+Problem Solving Experience
+• Resolved DOMMatrix compatibility errors using feature detection
+• Implemented fallback solutions to avoid runtime failures
+• Improved application stability across browsers
+
+Project Management Skills
+• Requirement analysis and planning
+• Task allocation and milestone tracking
+• Risk identification and resolution
+
+Projects
+AI Resume Analyzer - Project Lead
+AI Women Safety Alert System - Full Stack Developer College Event Feedback Analysis - Data Analyst
+
+Education
+B.Tech in Computer Science (2nd Year)

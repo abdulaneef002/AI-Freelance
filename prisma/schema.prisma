@@ -1,0 +1,283 @@
+// AI-Powered Freelancing Platform for India
+// Database Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// User model - handles both regular users (employers) and freelancers
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // hashed password
+  name      String?
+  role      UserRole @default(FREELANCER) // EMPLOYER or FREELANCER
+  phone     String?
+  location  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  jobsPosted        Job[]          @relation("EmployerJobs")
+  freelancerProfile Freelancer?
+  sentMessages      Message[]      @relation("SentMessages")
+  receivedMessages  Message[]      @relation("ReceivedMessages")
+  matchesAsEmployer Match[]        @relation("EmployerMatches")
+  payments          Payment[]      @relation("EmployerPayments")
+}
+
+enum UserRole {
+  EMPLOYER
+  FREELANCER
+}
+
+// Freelancer profile with AI-extracted data
+model Freelancer {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // AI-extracted data
+  skills              String   // JSON array of skills
+  experienceYears     Int      @default(0)
+  education           String?  // JSON array
+  projects            String?  // JSON array of projects
+  isFresher           Boolean  @default(false)
+  aiExtractedAt       DateTime?
+
+  // Profile data
+  bio                 String?
+  resumeUrl           String?
+  hourlyRate          Int?     // INR per hour
+
+  // Job history
+  completedJobs       Int      @default(0)
+  totalEarnings       Int      @default(0) // INR
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations
+  jobApplications     JobApplication[]
+  jobHistory          JobHistory[]
+  matchesAsFreelancer Match[]
+  resumes            Resume[]
+  deliveries         ProjectDelivery[]
+  payments           Payment[]
+}
+
+// Resume with AI analysis
+model Resume {
+  id          String   @id @default(cuid())
+  freelancerId String
+  freelancer  Freelancer @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+
+  // File info
+  fileName    String
+  fileUrl     String
+  fileSize    Int
+  fileType    String
+
+  // AI-extracted data
+  rawText     String?  @db.LongText // Extracted text from resume - use LongText for large content
+  skills      String   // JSON array
+  experience  String?  // JSON array
+  education   String?  // JSON array
+  projects    String?  // JSON array
+
+  uploadedAt  DateTime @default(now())
+}
+
+// Job posting by employers
+model Job {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  skills      String   // JSON array of required skills
+  location    String?
+  budget      Int      // INR
+  duration    String   // e.g., "1 month", "3 months", "6 months"
+  jobType     JobType  @default(FULL_TIME)
+
+  // AI analysis
+  aiSkills    String?  // AI-extracted skills from description
+  aiMinBudget Int?     // AI-estimated minimum budget
+  aiMaxBudget Int?     // AI-estimated maximum budget
+
+  employerId  String
+  employer    User     @relation("EmployerJobs", fields: [employerId], references: [id])
+
+  status      JobStatus @default(OPEN)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  applications JobApplication[]
+  matches      Match[]
+  jobHistory   JobHistory[]
+  deliveries   ProjectDelivery[]
+  payments     Payment[]
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  PROJECT
+}
+
+enum JobStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// Job application from freelancer
+model JobApplication {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  freelancerId String
+  freelancer   Freelancer @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+
+  coverLetter String?
+  proposedRate Int? // INR
+
+  // AI matching score
+  matchScore  Float? @default(0) // 0-100 based on skill matching
+
+  status     ApplicationStatus @default(PENDING)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+// Match between job and freelancer
+model Match {
+  id          String   @id @default(cuid())
+  jobId       String
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  freelancerId String
+  freelancer  Freelancer @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+
+  employerId  String
+  employer    User     @relation("EmployerMatches", fields: [employerId], references: [id], onDelete: Cascade)
+
+  // AI matching scores
+  skillMatchScore    Float @default(0) // 0-100
+  budgetMatchScore   Float @default(0) // 0-100
+  overallScore       Float @default(0) // 0-100
+
+  status     MatchStatus @default(PENDING)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([jobId, freelancerId])
+}
+
+enum MatchStatus {
+  PENDING
+  ACCEPTED_BY_EMPLOYER
+  ACCEPTED_BY_FREELANCER
+  MUTUALLY_ACCEPTED
+  REJECTED
+}
+
+// Messages between employer and freelancer (enabled after mutual acceptance)
+model Message {
+  id        String   @id @default(cuid())
+  content   String
+
+  senderId  String
+  sender    User     @relation("SentMessages", fields: [senderId], references: [id])
+
+  receiverId String
+  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+
+  // Reference to the match that enabled messaging
+  matchId    String
+
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// Job completion history
+model JobHistory {
+  id         String   @id @default(cuid())
+  jobId      String
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  freelancerId String
+  freelancer  Freelancer @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+
+  actualRate    Int      // INR
+  actualDuration String?
+  rating        Int?     // 1-5 stars from employer
+  review        String?
+
+  completedAt DateTime @default(now())
+}
+
+// In-app notifications
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // MATCH_FOUND, MATCH_ACCEPTED, MUTUAL_ACCEPT, MESSAGE, DELIVERY, PAYMENT
+  title     String
+  message   String   @db.Text
+  relatedId String?  // matchId, jobId, deliveryId, etc.
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// Project file delivery by freelancer
+model ProjectDelivery {
+  id           String   @id @default(cuid())
+  jobId        String
+  job          Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  freelancerId String
+  freelancer   Freelancer @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+  matchId      String
+  fileName     String
+  fileUrl      String
+  fileSize     Int
+  description  String?  @db.Text
+  status       String   @default("SUBMITTED") // SUBMITTED, APPROVED, REJECTED, REVISION_REQUESTED
+  feedback     String?  @db.Text
+  submittedAt  DateTime @default(now())
+  reviewedAt   DateTime?
+}
+
+// Payment tracking
+model Payment {
+  id           String   @id @default(cuid())
+  jobId        String
+  job          Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  freelancerId String
+  freelancer   Freelancer @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+  employerId   String
+  employer     User     @relation("EmployerPayments", fields: [employerId], references: [id], onDelete: Cascade)
+  amount       Int      // INR
+  status       String   @default("PENDING") // PENDING, COMPLETED, FAILED
+  deliveryId   String
+  paidAt       DateTime?
+  createdAt    DateTime @default(now())
+}
+
